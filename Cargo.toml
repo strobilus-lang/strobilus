@@ -7,4 +7,4 @@ members = [
 ]
 
 [workspace.dependencies]
-cedar-policy-core = { path = "../../cedar/cedar-policy-core" } 
+cedar-policy-core = { git = "https://github.com/strobilus-lang/cedar.git", rev = "7572ab8f1ea94f93ca270d19686aa357027ac82f" }
