@@ -377,6 +377,9 @@ impl VersionedInterpreter {
         .expect("entity store lock poisoned; refusing to expose potentially inconsistent entities")
     }
 
+    /// Tries to get the read lock on the entity store 
+    /// then clones it 
+    /// WARNING: MIGHT BE VERY TIME CONSUMING
     pub fn try_get_store_clone(&self) 
     -> Result<BasicEntityStore, PoisonedLockError> {
         Ok(Self::read_lock(
@@ -462,7 +465,7 @@ impl VersionedInterpreter {
     }
 
     /// Executes the obligations on the cloned store, returns the sequence of operations
-    /// the partial read set. 
+    /// along with the partial read set. 
     pub fn execute(
         &self,
         request: &Request,
