@@ -1,10 +1,17 @@
 [workspace]
-resolver = "2"
+resolver = "3"
 
 members = [
     "crates/strobilus",
     "crates/strobilus-core"
 ]
 
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+license = "Apache-2.0"
+repository = "https://github.com/strobilus-lang/strobilus"
+
 [workspace.dependencies]
-cedar-policy-core = { version = "=4.5.0" } 
+cedar-policy-core = { version = "=4.5.0" }

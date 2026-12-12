@@ -35,6 +35,8 @@ use crate::entities::{builder::EntityBuilder, error::EntityStoreError};
 /// At this moment, the values of Attributes are represented as `Value`.
 /// In the future, for handle templating, we will switch to PartialValue
 /// as the original Entities provided by Cedar.
+// TODO(step 4): shrink `EntityStoreError` (it embeds `EntityUID`s) when errors are redesigned, then drop this allow.
+#[allow(clippy::result_large_err)]
 pub trait EntityStore {
     /// Mutate the direct‐parent set of a given entity.
     fn add_parent(&mut self, uid: &EntityUID, parent: EntityUID) -> Result<(), EntityStoreError>;
@@ -94,6 +96,8 @@ impl BasicEntityStore {
         }
     }
 
+    // TODO(step 4): shrink `EntityStoreError` (it embeds `EntityUID`s) when errors are redesigned, then drop this allow.
+    #[allow(clippy::result_large_err)]
     fn update_entity(&mut self, entity: Entity) -> Result<(), EntityStoreError> {
         match self.inner.clone().upsert_entities(
             iter::once(Arc::new(entity)),
@@ -101,7 +105,10 @@ impl BasicEntityStore {
             TCComputation::ComputeNow,
             Extensions::none(),
         ) {
-            Ok(new_entities) => Ok(self.inner = new_entities),
+            Ok(new_entities) => {
+                self.inner = new_entities;
+                Ok(())
+            }
             Err(_) => Err(EntityStoreError::BuildEntities),
         }
     }
@@ -148,13 +155,14 @@ impl EntityStore for BasicEntityStore {
     }
 
     fn remove_entity(&mut self, uid: &EntityUID) -> Result<(), EntityStoreError> {
-        if let Some(_) = self.entity(uid) {
+        if self.entity(uid).is_some() {
             if let Ok(new_entities) = self
                 .inner
                 .clone()
                 .remove_entities(iter::once(uid.clone()), TCComputation::ComputeNow)
             {
-                Ok(self.inner = new_entities)
+                self.inner = new_entities;
+                Ok(())
             } else {
                 Err(EntityStoreError::BuildEntities)
             }

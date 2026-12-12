@@ -1,5 +1,5 @@
 # Strobilus
-This crate is the one intended to be used by user.
+This crate is the one intended to be used by users.
 
 ## Usage
 ```rust
@@ -7,7 +7,7 @@ let policies = PolicySet::from_str(&std::fs::read_to_string("./policy.cedar")?)?
 let entities = Entities::from_json_str(&std::fs::read_to_string("./entities.json")?, None)?;
 let obligations = parse_obligations_file("./rules.strobilus")?;
 
-// The stateful auhtorizer is represented by the StrobilusAuthorizer structure
+// The stateful authorizer is represented by the StrobilusAuthorizer structure
 let mut authorizer = StrobilusAuthorizer::new(policies, obligations, entities);
 
 // Print the store before the authorization
@@ -28,7 +28,7 @@ let request = Request::new(
 // Here there is the evaluation of the request
 let decision = authorizer.is_authorized(request);
 
-// Print the store before the authorization
+// Print the store after the authorization
 println!(
     "--- Entity store AFTER: {:?}",
     authorizer.to_json_value()

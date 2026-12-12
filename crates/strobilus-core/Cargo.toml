@@ -1,7 +1,14 @@
 [package]
 name = "strobilus-core"
-version = "0.1.0"
-edition = "2021"
+description = "Parser, interpreter and authorizer behind the Strobilus stateful policy language"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "README.md"
+keywords = ["cedar", "authorization", "policy", "access-control", "obligations"]
+categories = ["authentication", "compilers", "parser-implementations"]
 
 [build-dependencies]
 lalrpop = "0.22.2"

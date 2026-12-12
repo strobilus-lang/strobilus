@@ -15,6 +15,19 @@
  * limitations under the License.
  */
 
+// Vendored from cedar-policy 4.5.0, file `cedar-policy/src/api.rs`
+// (https://github.com/cedar-policy/cedar/blob/v4.5.0/cedar-policy/src/api.rs).
+//
+// Local modifications:
+// - the "Modified by" line in the copyright notice, and this header;
+// - `use cedar_policy_core::ast::Expr` and `Policy::condition()`, both
+//   behind the `symbolic` feature;
+// - doc examples import `strobilus` instead of `cedar_policy`.
+//
+// `../experimental_warning.md` is vendored unmodified from
+// `cedar-policy/experimental_warning.md`. `lib.rs` keeps rustfmt off this
+// module and allows the lints listed there.
+
 //! This module contains the public library api
 #![allow(
     clippy::missing_panics_doc,
@@ -43,7 +56,6 @@ pub use err::*;
 
 pub use ast::Effect;
 pub use authorizer::Decision;
-use cedar_policy_core::FromNormalizedStr;
 #[cfg(feature = "partial-eval")]
 use cedar_policy_core::ast::BorrowedRestrictedExpr;
 #[cfg(feature = "symbolic")]
@@ -57,6 +69,7 @@ use cedar_policy_core::evaluator::Evaluator;
 use cedar_policy_core::evaluator::RestrictedEvaluator;
 use cedar_policy_core::extensions::Extensions;
 use cedar_policy_core::parser;
+use cedar_policy_core::FromNormalizedStr;
 use itertools::{Either, Itertools};
 use miette::Diagnostic;
 use ref_cast::RefCast;
@@ -117,7 +130,7 @@ impl Entity {
     /// Attribute values are specified here as "restricted expressions".
     /// See docs on `RestrictedExpression`
     /// ```
-    /// # use cedar_policy::{Entity, EntityId, EntityTypeName, EntityUid, RestrictedExpression};
+    /// # use strobilus::{Entity, EntityId, EntityTypeName, EntityUid, RestrictedExpression};
     /// # use std::collections::{HashMap, HashSet};
     /// # use std::str::FromStr;
     /// let eid = EntityId::from_str("alice").unwrap();
@@ -181,7 +194,7 @@ impl Entity {
 
     /// Create a new `Entity` with this Uid, no attributes, and no parents.
     /// ```
-    /// # use cedar_policy::{Entity, EntityId, EntityTypeName, EntityUid};
+    /// # use strobilus::{Entity, EntityId, EntityTypeName, EntityUid};
     /// # use std::str::FromStr;
     /// let eid = EntityId::from_str("alice").unwrap();
     /// let type_name = EntityTypeName::from_str("User").unwrap();
@@ -195,7 +208,7 @@ impl Entity {
 
     /// Get the Uid of this entity
     /// ```
-    /// # use cedar_policy::{Entity, EntityId, EntityTypeName, EntityUid};
+    /// # use strobilus::{Entity, EntityId, EntityTypeName, EntityUid};
     /// # use std::str::FromStr;
     /// # let eid = EntityId::from_str("alice").unwrap();
     /// let type_name = EntityTypeName::from_str("User").unwrap();
@@ -212,7 +225,7 @@ impl Entity {
     /// This can also return Some(Err) if the attribute is not a value (i.e., is
     /// unknown due to partial evaluation).
     /// ```
-    /// # use cedar_policy::{Entity, EntityId, EntityTypeName, EntityUid, EvalResult, RestrictedExpression};
+    /// # use strobilus::{Entity, EntityId, EntityTypeName, EntityUid, EvalResult, RestrictedExpression};
     /// # use std::collections::{HashMap, HashSet};
     /// # use std::str::FromStr;
     /// let eid = EntityId::from_str("alice").unwrap();
@@ -387,7 +400,7 @@ use entities_errors::EntitiesError;
 impl Entities {
     /// Create a fresh `Entities` with no entities
     /// ```
-    /// # use cedar_policy::Entities;
+    /// # use strobilus::Entities;
     /// let entities = Entities::empty();
     /// ```
     pub fn empty() -> Self {
@@ -675,7 +688,7 @@ impl Entities {
     /// - [`EntitiesError::Deserialization`] if there are errors while parsing the json
     ///
     /// ```
-    /// # use cedar_policy::{Entities, EntityId, EntityTypeName, EntityUid, EvalResult, Request,PolicySet};
+    /// # use strobilus::{Entities, EntityId, EntityTypeName, EntityUid, EvalResult, Request,PolicySet};
     /// # use std::str::FromStr;
     /// let data =r#"
     /// [
@@ -736,7 +749,7 @@ impl Entities {
     /// - [`EntitiesError::Deserialization`] if there are errors while parsing the json
     ///
     /// ```
-    /// # use cedar_policy::{Entities, EntityId, EntityTypeName, EntityUid, EvalResult, Request,PolicySet};
+    /// # use strobilus::{Entities, EntityId, EntityTypeName, EntityUid, EvalResult, Request,PolicySet};
     /// let data =serde_json::json!(
     /// [
     /// {
@@ -848,7 +861,7 @@ impl Entities {
         self.0.write_to_json(f)
     }
 
-    /// #[doc = include_str!("../experimental_warning.md")]
+    #[doc = include_str!("../experimental_warning.md")]
     /// Visualize an `Entities` object in the graphviz `dot`
     /// format. Entity visualization is best-effort and not well tested.
     /// Feel free to submit an issue if you are using this feature and would like it improved.
@@ -943,7 +956,7 @@ impl Authorizer {
     /// But on all platforms supported by `stacker` (Linux, macOS, ...), Cedar will return the
     /// graceful error `RecursionLimit` instead of crashing.
     /// ```
-    /// # use cedar_policy::{Authorizer, Context, Entities, EntityId, EntityTypeName,
+    /// # use strobilus::{Authorizer, Context, Entities, EntityId, EntityTypeName,
     /// # EntityUid, Request,PolicySet};
     /// # use std::str::FromStr;
     /// # // create a request
@@ -998,7 +1011,7 @@ impl Authorizer {
     /// The language spec and formal model give a precise definition of how this
     /// is computed.
     /// ```
-    /// # use cedar_policy::{Authorizer,Context,Decision,Entities,EntityId,EntityTypeName, EntityUid, Request,PolicySet};
+    /// # use strobilus::{Authorizer,Context,Decision,Entities,EntityId,EntityTypeName, EntityUid, Request,PolicySet};
     /// # use std::str::FromStr;
     /// // create a request
     /// let p_eid = EntityId::from_str("alice").unwrap();
@@ -1226,7 +1239,7 @@ impl Diagnostics {
     /// Get the `PolicyId`s of the policies that contributed to the decision.
     /// If no policies applied to the request, this set will be empty.
     /// ```
-    /// # use cedar_policy::{Authorizer, Context, Decision, Entities, EntityId, EntityTypeName,
+    /// # use strobilus::{Authorizer, Context, Decision, Entities, EntityId, EntityTypeName,
     /// # EntityUid, Request,PolicySet};
     /// # use std::str::FromStr;
     /// # // create a request
@@ -1286,7 +1299,7 @@ impl Diagnostics {
     /// Get the errors that occurred during authorization. The errors should be
     /// treated as unordered, since policies may be evaluated in any order.
     /// ```
-    /// # use cedar_policy::{Authorizer, Context, Decision, Entities, EntityId, EntityTypeName,
+    /// # use strobilus::{Authorizer, Context, Decision, Entities, EntityId, EntityTypeName,
     /// # EntityUid, Request,PolicySet};
     /// # use std::str::FromStr;
     /// # // create a request
@@ -1926,7 +1939,7 @@ impl Schema {
     /// Here's an example of using a [`std::collections::HashSet`] to get a de-duplicated set of principals
     /// ```
     /// use std::collections::HashSet;
-    /// use cedar_policy::Schema;
+    /// use strobilus::Schema;
     /// let schema : Schema = r#"
     ///     entity User;
     ///     entity Folder;
@@ -1953,7 +1966,7 @@ impl Schema {
     /// Here's an example of using a [`std::collections::HashSet`] to get a de-duplicated set of resources
     /// ```
     /// use std::collections::HashSet;
-    /// use cedar_policy::Schema;
+    /// use strobilus::Schema;
     /// let schema : Schema = r#"
     ///     entity User;
     ///     entity Folder;
@@ -2210,7 +2223,7 @@ pub fn confusable_string_checker<'a>(
 /// _This can fail_, so it is important to properly handle an `Err` result.
 ///
 /// ```
-/// # use cedar_policy::EntityNamespace;
+/// # use strobilus::EntityNamespace;
 /// let id : Result<EntityNamespace, _> = "My::Name::Space".parse();
 /// # assert_eq!(id.unwrap().to_string(), "My::Name::Space".to_string());
 /// ```
@@ -3566,7 +3579,7 @@ impl Policy {
     /// The behavior around None may change in the future.
     ///
     /// ```
-    /// # use cedar_policy::{Policy, PolicyId};
+    /// # use strobilus::{Policy, PolicyId};
     ///
     /// let json: serde_json::Value = serde_json::json!(
     ///        {
@@ -3698,7 +3711,7 @@ impl Policy {
 
     /// Get the JSON representation of this `Policy`.
     ///  ```
-    /// # use cedar_policy::Policy;
+    /// # use strobilus::Policy;
     /// let src = r#"
     ///   permit(
     ///     principal == User::"bob",
@@ -4425,7 +4438,7 @@ impl AsRef<ast::Context> for Context {
 impl Context {
     /// Create an empty `Context`
     /// ```
-    /// # use cedar_policy::Context;
+    /// # use strobilus::Context;
     /// let context = Context::empty();
     /// ```
     pub fn empty() -> Self {
@@ -4436,7 +4449,7 @@ impl Context {
     /// or a Vec of `(key, restricted expression)` pairs, or any other iterator
     /// of `(key, restricted expression)` pairs.
     /// ```
-    /// # use cedar_policy::{Context, EntityUid, RestrictedExpression, Request};
+    /// # use strobilus::{Context, EntityUid, RestrictedExpression, Request};
     /// # use std::str::FromStr;
     /// let context = Context::from_pairs([
     ///   ("key".to_string(), RestrictedExpression::from_str(r#""value""#).unwrap()),
@@ -4471,7 +4484,7 @@ impl Context {
     /// # Examples
     ///
     /// ```
-    /// # use cedar_policy::{Context, Request, EntityUid};
+    /// # use strobilus::{Context, Request, EntityUid};
     /// # use std::str::FromStr;
     /// let context = Context::from_json_str(r#"{"rayId": "abc123"}"#, None).unwrap();
     /// if let Some(value) = context.get("rayId") {
@@ -4498,7 +4511,7 @@ impl Context {
     /// Since different Actions have different schemas for `Context`, you also
     /// must specify the `Action` for schema-based parsing.
     /// ```
-    /// # use cedar_policy::{Context, EntityUid, RestrictedExpression, Request};
+    /// # use strobilus::{Context, EntityUid, RestrictedExpression, Request};
     /// # use std::str::FromStr;
     /// let json_data = r#"{
     ///     "sub": "1234",
@@ -4542,7 +4555,7 @@ impl Context {
     /// Since different Actions have different schemas for `Context`, you also
     /// must specify the `Action` for schema-based parsing.
     /// ```
-    /// # use cedar_policy::{Context, EntityUid, EntityId, EntityTypeName, RestrictedExpression, Request, Schema};
+    /// # use strobilus::{Context, EntityUid, EntityId, EntityTypeName, RestrictedExpression, Request, Schema};
     /// # use std::str::FromStr;
     /// let schema_json = serde_json::json!(
     ///     {
@@ -4606,8 +4619,8 @@ impl Context {
     /// Since different Actions have different schemas for `Context`, you also
     /// must specify the `Action` for schema-based parsing.
     /// ```no_run
-    /// # use cedar_policy::{Context, RestrictedExpression};
-    /// # use cedar_policy::{Entities, EntityId, EntityTypeName, EntityUid, Request,PolicySet};
+    /// # use strobilus::{Context, RestrictedExpression};
+    /// # use strobilus::{Entities, EntityId, EntityTypeName, EntityUid, Request,PolicySet};
     /// # use std::collections::HashMap;
     /// # use std::str::FromStr;
     /// # use std::fs::File;
@@ -4683,7 +4696,7 @@ impl Context {
 
 /// Utilities for implementing `IntoIterator` for `Context`
 mod context {
-    use super::{RestrictedExpression, ast};
+    use super::{ast, RestrictedExpression};
 
     /// `IntoIter` iterator for `Context`
     #[derive(Debug)]
@@ -4973,8 +4986,8 @@ action CreateList in Create appliesTo {
         use cool_asserts::assert_matches;
 
         use cedar_policy_core::validator::{
-            ValidatorCommonType,
             types::{EntityRecordKind, Type},
+            ValidatorCommonType,
         };
 
         let schema = schema();

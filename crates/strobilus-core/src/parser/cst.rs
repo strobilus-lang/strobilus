@@ -14,10 +14,10 @@
  * limitations under the License.
  */
 
-//! # Concrete Syntax Tree 
+//! # Concrete Syntax Tree
 //! It's the first representation of Strobilus program
-use cedar_policy_core::parser::cst::{Expr, Str};
 use cedar_policy_core::parser::Node as CedarNode;
+use cedar_policy_core::parser::cst::{Expr, Str};
 
 pub(crate) type Node<N> = CedarNode<Option<N>>;
 
@@ -54,5 +54,5 @@ impl CommandSet {
     /// Returns the commands for DENY decisions
     pub fn on_deny(&self) -> Node<Command> {
         *self.on_deny.clone()
-    }    
+    }
 }

@@ -14,10 +14,13 @@
  * limitations under the License.
  */
 
-use cedar_policy_core::{ast::{self, ExprBuilder}, parser::cst};
+use cedar_policy_core::{
+    ast::{self, ExprBuilder},
+    parser::cst,
+};
 
 use crate::{
-    ast::{command::CommandKind, Command as AstCommand, CommandSet as AstCommandSet},
+    ast::{Command as AstCommand, CommandSet as AstCommandSet, command::CommandKind},
     parser::cst::{Command as CstCommand, CommandSet as CstCommandSet, Node},
 };
 
@@ -25,7 +28,7 @@ trait ToAstExpr {
     fn to_ast_expr(&self) -> Result<ast::Expr, Box<dyn std::error::Error>>;
 }
 
-impl ToAstExpr for Node<cst::Expr>{
+impl ToAstExpr for Node<cst::Expr> {
     fn to_ast_expr(&self) -> Result<ast::Expr, Box<dyn std::error::Error>> {
         Ok(self.to_expr::<ExprBuilder<()>>()?)
     }
@@ -40,21 +43,17 @@ fn lower_command(command: Node<CstCommand>) -> Result<AstCommand<()>, Box<dyn st
         CstCommand::RemoveParent(expr1, expr2) => Ok(AstCommand {
             kind: CommandKind::RemoveParent(expr1.to_ast_expr()?, expr2.to_ast_expr()?),
         }),
-        CstCommand::UpdateEntity(uid, attributes, ancestors, tags) => {
-            Ok(AstCommand {
-                kind: CommandKind::UpdateEntity(
-                    uid.to_ast_expr()?,
-                    attributes.to_ast_expr()?,
-                    ancestors.to_ast_expr()?,
-                    tags.to_ast_expr()?,
-                ),
-            })
-        },
-        CstCommand::RemoveEntity(uid) => {
-            Ok(AstCommand {
-                kind: CommandKind::RemoveEntity(uid.to_ast_expr()?),
-            })
-        },
+        CstCommand::UpdateEntity(uid, attributes, ancestors, tags) => Ok(AstCommand {
+            kind: CommandKind::UpdateEntity(
+                Box::new(uid.to_ast_expr()?),
+                Box::new(attributes.to_ast_expr()?),
+                Box::new(ancestors.to_ast_expr()?),
+                Box::new(tags.to_ast_expr()?),
+            ),
+        }),
+        CstCommand::RemoveEntity(uid) => Ok(AstCommand {
+            kind: CommandKind::RemoveEntity(uid.to_ast_expr()?),
+        }),
         CstCommand::UpdateAttribute(expr1, attr, expr2) => {
             Ok(AstCommand {
                 kind: CommandKind::UpdateAttribute(

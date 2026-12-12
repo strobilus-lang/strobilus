@@ -1,30 +1,39 @@
 [package]
 name = "strobilus"
-version = "0.1.0"
-edition = "2024"
+description = "Stateful access control policies: Cedar policies extended with obligations that update the entity store"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "README.md"
+keywords = ["cedar", "authorization", "policy", "access-control", "obligations"]
+categories = ["authentication", "compilers"]
 
 [dependencies]
 cedar-policy-core = { workspace = true }
-strobilus-core = { path = "../strobilus-core"}
+strobilus-core = { path = "../strobilus-core", version = "0.1.0" }
 ref-cast = "1.0"
 serde = { version = "1.0", features = ["derive", "rc"] }
 serde_json = "1.0"
-lalrpop-util = { version = "0.22.2", features = ["lexer"] }
 itertools = "0.14"
 miette = "7.6.0"
 thiserror = "2.0"
 smol_str = { version = "0.3", features = ["serde"] }
-dhat = { version = "0.3.2", optional = true }
-serde_with = "3.13.0"
-nonempty = "0.10"
-prost = { version = "0.13", optional = true }
-
-# wasm dependencies
-serde-wasm-bindgen = { version = "0.6", optional = true }
-tsify = { version = "0.4.5", optional = true }
-wasm-bindgen = { version = "0.2.97", optional = true }
+# Only used by the vendored `api::version` module.
 semver = "1.0.26"
 lazy_static = "1.5.0"
 
+[dev-dependencies]
+cool_asserts = "2.0"
+
 [features]
 symbolic = []
+
+# The vendored Cedar API (`src/api.rs`, `src/api/`) keeps upstream's `cfg`s for
+# cedar-policy features that this crate does not provide; that code is never
+# compiled here.
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = [
+    'cfg(feature, values("deprecated-schema-compat", "entity-manifest", "extended-schema", "partial-eval", "partial-validate", "permissive-validate", "protobufs", "tolerant-ast", "wasm"))',
+] }

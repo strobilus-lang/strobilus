@@ -14,6 +14,11 @@
  * limitations under the License.
  */
 
+// Vendored from cedar-policy 4.5.0, file `cedar-policy/src/api/deprecated_schema_compat.rs`
+// (https://github.com/cedar-policy/cedar/blob/v4.5.0/cedar-policy/src/api/deprecated_schema_compat.rs).
+//
+// Local modifications: this header only.
+
 //! Defines functions for parsing schema using a format (mostly) compatible with
 //! version 2.5.0 of this library.
 

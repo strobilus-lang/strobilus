@@ -20,7 +20,7 @@ use cedar_policy_core::ast::Expr;
 pub enum CommandKind<T = ()> {
     AddParent(Expr<T>, Expr<T>),
     RemoveParent(Expr<T>, Expr<T>),
-    UpdateEntity(Expr<T>, Expr<T>, Expr<T>, Expr<T>),
+    UpdateEntity(Box<Expr<T>>, Box<Expr<T>>, Box<Expr<T>>, Box<Expr<T>>),
     RemoveEntity(Expr<T>),
     UpdateAttribute(Expr<T>, String, Expr<T>),
     RemoveAttribute(Expr<T>, String),
@@ -49,8 +49,18 @@ pub struct CommandSet<T = ()> {
 impl<T> CommandSet<T> {
     pub fn new() -> Self {
         Self {
-            on_allow: Box::new(Command { kind: CommandKind::Skip }),
-            on_deny: Box::new(Command { kind: CommandKind::Skip }),
+            on_allow: Box::new(Command {
+                kind: CommandKind::Skip,
+            }),
+            on_deny: Box::new(Command {
+                kind: CommandKind::Skip,
+            }),
         }
+    }
+}
+
+impl<T> Default for CommandSet<T> {
+    fn default() -> Self {
+        Self::new()
     }
 }

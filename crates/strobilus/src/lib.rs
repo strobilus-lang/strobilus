@@ -15,6 +15,18 @@
  * limitations under the License.
  */
 
+// Vendored from Cedar, see the header of `api.rs`. Upstream formatting is
+// kept so the files stay diffable against upstream. The allowed lints are
+// either allowed upstream too (`large_enum_variant`), newer than the clippy
+// Cedar 4.5.0 was checked with, or about upstream items Strobilus does not
+// re-export (`dead_code`).
+#[rustfmt::skip]
+#[allow(
+    dead_code,
+    clippy::doc_overindented_list_items,
+    clippy::large_enum_variant,
+    clippy::question_mark
+)]
 mod api;
 pub use api::*;
 
@@ -44,8 +56,14 @@ impl StrobilusAuthorizer {
     /// `from_json_*`, and will be parse-able even with no `Schema`.
     ///
     /// To read an `Entities` object from JSON, use
-    /// [`Self::from_json_file`], [`Self::from_json_value`], or [`Self::from_json_str`].
-    pub fn to_json_value(&self) -> Result<serde_json::Value, cedar_policy_core::entities::err::EntitiesError> {
+    /// [`Entities::from_json_file`], [`Entities::from_json_value`], or [`Entities::from_json_str`].
+    #[allow(
+        clippy::result_large_err,
+        reason = "returns Cedar's `EntitiesError` as is; boxing it would change the public API (TODO(step 4): revisit with the error redesign)"
+    )]
+    pub fn to_json_value(
+        &self,
+    ) -> Result<serde_json::Value, cedar_policy_core::entities::err::EntitiesError> {
         self.0.clone().entities().to_json_value()
     }
 
@@ -73,7 +91,7 @@ pub fn parse_obligations(obligations: &str) -> Result<CommandSet, Box<dyn std::e
     })
 }
 
-/// Parse a `CommandSet` from a path's file 
+/// Parse a `CommandSet` from a path's file
 pub fn parse_obligations_file(path: &str) -> Result<CommandSet, Box<dyn std::error::Error>> {
     match std::fs::read_to_string(path) {
         Ok(text) => strobilus_core::parse_obligations(&text)

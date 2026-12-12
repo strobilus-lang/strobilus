@@ -12,7 +12,7 @@ use std::str::FromStr;
 use std::sync::Arc;
 
 use crate::ast::Command;
-use crate::ast::{command::CommandKind, CommandSet};
+use crate::ast::{CommandSet, command::CommandKind};
 use crate::authorizer::EvaluationResult;
 use crate::entities::store::{BasicEntityStore, EntityStore};
 
@@ -55,6 +55,8 @@ impl Interpreter {
         stack.push(root_cmd);
 
         while let Some(cmd) = stack.pop() {
+            // TODO(step 4): the store `Result`s in the arms below are ignored; propagate them.
+            #[allow(unused_must_use)]
             match cmd.inner_kind() {
                 CommandKind::Sequence(c1, c2) => {
                     stack.push(c2);
@@ -143,21 +145,20 @@ fn expect_entity_uid(val: Value, cmd_name: &str) -> Result<EntityUID, Box<dyn st
     }
 }
 
+type UpdateEntityArgs = (
+    EntityUID,
+    BTreeMap<SmolStr, PartialValue>,
+    HashSet<EntityUID>,
+    BTreeMap<SmolStr, PartialValue>,
+);
+
 /// Helper to convert UpdateEntity args into the raw types the store expects
 fn collect_update_entity_args(
     uid_val: Value,
     attrs_val: Value,
     anc_val: Value,
     tags_val: Value,
-) -> Result<
-    (
-        EntityUID,
-        BTreeMap<SmolStr, PartialValue>,
-        HashSet<EntityUID>,
-        BTreeMap<SmolStr, PartialValue>,
-    ),
-    Box<dyn std::error::Error>,
-> {
+) -> Result<UpdateEntityArgs, Box<dyn std::error::Error>> {
     match (
         uid_val.value_kind(),
         attrs_val.value_kind(),
@@ -199,6 +200,8 @@ fn collect_update_entity_args(
 }
 
 /// Helper to create special Entities "Justification::Perimt" and "Justification::Forbid"
+// TODO(step 4): the store `Result`s below are ignored; propagate them.
+#[allow(unused_must_use)]
 fn create_justification(result: EvaluationResult, es: &mut BasicEntityStore) {
     let mut attributes_permits = BTreeMap::new();
 
@@ -236,6 +239,8 @@ fn create_justification(result: EvaluationResult, es: &mut BasicEntityStore) {
 }
 
 /// Helper for remove special Entities "Justification::Perimt" and "Justification::Forbid"
+// TODO(step 4): the store `Result`s below are ignored; propagate them.
+#[allow(unused_must_use)]
 fn remove_jusification(es: &mut BasicEntityStore) {
     let uid_permits = EntityUID::from_str("Justification::\"Permits\"")
         .expect("Error during creation of Justification::\"Permits\" Entity");

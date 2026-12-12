@@ -14,6 +14,13 @@
  * limitations under the License.
  */
 
+// Vendored from cedar-policy 4.5.0, file `cedar-policy/src/api/id.rs`
+// (https://github.com/cedar-policy/cedar/blob/v4.5.0/cedar-policy/src/api/id.rs).
+//
+// Local modifications:
+// - this header;
+// - doc examples import `strobilus` instead of `cedar_policy`.
+
 //! This module defines the publicly exported identifier types including
 //! `EntityUid` and `PolicyId`.
 
@@ -36,7 +43,7 @@ use std::str::FromStr;
 /// parsed [`EntityId`] can be extracted safely.
 ///
 /// ```
-/// # use cedar_policy::EntityId;
+/// # use strobilus::EntityId;
 /// let id : EntityId = "my-id".parse().unwrap_or_else(|never| match never {});
 /// # assert_eq!(id.unescaped(), "my-id");
 /// ```
@@ -99,7 +106,7 @@ impl AsRef<str> for EntityId {
 /// handle an `Err` result.
 ///
 /// ```
-/// # use cedar_policy::EntityTypeName;
+/// # use strobilus::EntityTypeName;
 /// let id : Result<EntityTypeName, _> = "Namespace::Type".parse();
 /// # let id = id.unwrap();
 /// # assert_eq!(id.basename(), "Type");
@@ -119,7 +126,7 @@ impl AsRef<ast::EntityType> for EntityTypeName {
 impl EntityTypeName {
     /// Get the basename of the `EntityTypeName` (ie, with namespaces stripped).
     /// ```
-    /// # use cedar_policy::EntityTypeName;
+    /// # use strobilus::EntityTypeName;
     /// # use std::str::FromStr;
     /// let type_name = EntityTypeName::from_str("MySpace::User").unwrap();
     /// assert_eq!(type_name.basename(), "User");
@@ -130,7 +137,7 @@ impl EntityTypeName {
 
     /// Get the namespace of the `EntityTypeName`, as components
     /// ```
-    /// # use cedar_policy::EntityTypeName;
+    /// # use strobilus::EntityTypeName;
     /// # use std::str::FromStr;
     /// let type_name = EntityTypeName::from_str("Namespace::MySpace::User").unwrap();
     /// let mut components = type_name.namespace_components();
@@ -148,7 +155,7 @@ impl EntityTypeName {
 
     /// Get the full namespace of the `EntityTypeName`, as a single string.
     /// ```
-    /// # use cedar_policy::EntityTypeName;
+    /// # use strobilus::EntityTypeName;
     /// # use std::str::FromStr;
     /// let type_name = EntityTypeName::from_str("Namespace::MySpace::User").unwrap();
     /// let components = type_name.namespace();
@@ -207,7 +214,7 @@ impl AsRef<ast::EntityUID> for EntityUid {
 impl EntityUid {
     /// Returns the portion of the Euid that represents namespace and entity type
     /// ```
-    /// # use cedar_policy::{Entity, EntityId, EntityTypeName, EntityUid};
+    /// # use strobilus::{Entity, EntityId, EntityTypeName, EntityUid};
     /// # use std::str::FromStr;
     /// let json_data = serde_json::json!({ "__entity": { "type": "User", "id": "alice" } });
     /// let euid = EntityUid::from_json(json_data).unwrap();
@@ -219,7 +226,7 @@ impl EntityUid {
 
     /// Returns the id portion of the Euid
     /// ```
-    /// # use cedar_policy::{Entity, EntityId, EntityTypeName, EntityUid};
+    /// # use strobilus::{Entity, EntityId, EntityTypeName, EntityUid};
     /// # use std::str::FromStr;
     /// let json_data = serde_json::json!({ "__entity": { "type": "User", "id": "alice" } });
     /// let euid = EntityUid::from_json(json_data).unwrap();
@@ -231,7 +238,7 @@ impl EntityUid {
 
     /// Creates `EntityUid` from `EntityTypeName` and `EntityId`
     ///```
-    /// # use cedar_policy::{Entity, EntityId, EntityTypeName, EntityUid};
+    /// # use strobilus::{Entity, EntityId, EntityTypeName, EntityUid};
     /// # use std::str::FromStr;
     /// let eid = EntityId::from_str("alice").unwrap();
     /// let type_name: EntityTypeName = EntityTypeName::from_str("User").unwrap();
@@ -247,7 +254,7 @@ impl EntityUid {
     /// Creates `EntityUid` from a JSON value, which should have
     /// either the implicit or explicit `__entity` form.
     /// ```
-    /// # use cedar_policy::{Entity, EntityId, EntityTypeName, EntityUid};
+    /// # use strobilus::{Entity, EntityId, EntityTypeName, EntityUid};
     /// # use std::str::FromStr;
     /// let json_data = serde_json::json!({ "__entity": { "type": "User", "id": "123abc" } });
     /// let euid = EntityUid::from_json(json_data).unwrap();
@@ -285,7 +292,7 @@ impl FromStr for EntityUid {
     ///
     /// Examples:
     /// ```
-    ///  # use cedar_policy::EntityUid;
+    ///  # use strobilus::EntityUid;
     ///  let euid: EntityUid = r#"Foo::Bar::"george""#.parse().unwrap();
     ///  // Get the type of this euid (`Foo::Bar`)
     ///  euid.type_name();
@@ -334,7 +341,7 @@ impl From<ast::EntityUID> for EntityUid {
 /// the parsed [`EntityId`] can be extracted safely.
 /// Examples:
 /// ```
-/// # use cedar_policy::PolicyId;
+/// # use strobilus::PolicyId;
 /// let id = PolicyId::new("my-id");
 /// let id : PolicyId = "my-id".parse().unwrap_or_else(|never| match never {});
 /// # assert_eq!(AsRef::<str>::as_ref(&id), "my-id");

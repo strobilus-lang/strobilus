@@ -18,7 +18,7 @@
 use std::str::FromStr;
 use std::sync::Arc;
 
-use lalrpop_util::{ParseError, ErrorRecovery};
+use lalrpop_util::ParseError;
 
 use cedar_policy_core::parser::*;
 use cedar_policy_core::parser::Node;

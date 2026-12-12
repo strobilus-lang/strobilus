@@ -14,13 +14,13 @@
  * limitations under the License.
  */
 
-use crate::ast::{lower_command_set, CommandSet};
+use crate::ast::{CommandSet, lower_command_set};
 
+pub mod ast;
+pub mod authorizer;
 pub mod entities;
 pub mod interpreter;
 pub mod parser;
-pub mod ast;
-pub mod authorizer;
 
 pub fn parse_obligations(path: &str) -> Result<CommandSet, Box<dyn std::error::Error + '_>> {
     let cst = parser::parse_command_set(path)?;

@@ -24,7 +24,11 @@ use lalrpop_util::lalrpop_mod;
 pub mod cst;
 mod err;
 
-lalrpop_mod!(grammar);
+lalrpop_mod!(
+    // Generated code: LALRPOP emits `&mut Vec` parameters and deeply nested types.
+    #[allow(clippy::ptr_arg, clippy::type_complexity)]
+    grammar
+);
 
 /// Parse a single Strobilus command
 pub fn parse_command(input: &str) -> Result<Node<Option<cst::Command>>, err::RawParseError<'_>> {
@@ -34,7 +38,9 @@ pub fn parse_command(input: &str) -> Result<Node<Option<cst::Command>>, err::Raw
 }
 
 /// Parse a set of Strobilus commands
-pub fn parse_command_set(input: &str) -> Result<Node<Option<cst::CommandSet>>, err::RawParseError<'_>> {
+pub fn parse_command_set(
+    input: &str,
+) -> Result<Node<Option<cst::CommandSet>>, err::RawParseError<'_>> {
     let parser = grammar::CommandSetParser::new();
     let mut errors = Vec::new();
     parser.parse(&mut errors, &Arc::from(input), input)

@@ -14,6 +14,11 @@
  * limitations under the License.
  */
 
+// Vendored from cedar-policy 4.5.0, file `cedar-policy/src/api/err/validation_warnings.rs`
+// (https://github.com/cedar-policy/cedar/blob/v4.5.0/cedar-policy/src/api/err/validation_warnings.rs).
+//
+// Local modifications: this header only.
+
 use miette::Diagnostic;
 use ref_cast::RefCast;
 use thiserror::Error;

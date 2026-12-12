@@ -1,16 +1,24 @@
 use std::str::FromStr;
-use strobilus::{Context, Entities, PolicySet, Request, StrobilusAuthorizer, parse_obligations_file};
+use strobilus::{
+    Context, Entities, PolicySet, Request, StrobilusAuthorizer, parse_obligations_file,
+};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let policies = PolicySet::from_str(&std::fs::read_to_string(
-        "./crates/strobilus/examples/microservices/policy.cedar",
-    )?)?;
+    let policies = PolicySet::from_str(&std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/examples/microservices/policy.cedar"
+    ))?)?;
     let entities = Entities::from_json_str(
-        &std::fs::read_to_string("./crates/strobilus/examples/microservices/entities.json")?,
+        &std::fs::read_to_string(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/examples/microservices/entities.json"
+        ))?,
         None,
     )?;
-    let obligations =
-        parse_obligations_file("./crates/strobilus/examples/microservices/rules.strobilus")?;
+    let obligations = parse_obligations_file(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/examples/microservices/rules.strobilus"
+    ))?;
 
     let mut authorizer = StrobilusAuthorizer::new(policies, obligations, entities);
 
