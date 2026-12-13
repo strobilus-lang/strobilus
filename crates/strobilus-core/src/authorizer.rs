@@ -14,13 +14,19 @@
  * limitations under the License.
  */
 
-use crate::{ast::CommandSet, interpreter::Interpreter};
+use crate::{
+    ast::{CommandSet, command::CommandKind},
+    entities::{BasicEntityStore, EntityStore},
+    interpreter::{ExecutionError, Interpreter},
+};
 use cedar_policy_core::{
     ast::{Context, PolicySet, Request, RequestSchemaAllPass},
     authorizer::Decision,
     entities::Entities,
     extensions::Extensions,
+    parser::err::ParseErrors,
 };
+use thiserror::Error;
 
 use std::{collections::HashMap, str::FromStr, sync::Arc};
 
@@ -29,27 +35,37 @@ use cedar_policy_core::{
     authorizer::Authorizer as CedarAuthorizer,
 };
 
+#[cfg(test)]
+mod tests;
+
 const STROBILUS_ID: &str = "strobilus_id";
 
+/// A Cedar authorizer that runs an obligation after each decision and keeps
+/// the entity store it updates.
 #[derive(Debug, Clone)]
 pub struct Authorizer {
     engine: PolicyEngine,
     interpreter: Interpreter,
+    store: BasicEntityStore,
 }
 
 impl Authorizer {
     pub fn new(policies: PolicySet, commands: CommandSet, entities: Entities) -> Self {
-        let engine = PolicyEngine::new(policies);
-        let interpreter = Interpreter::new(commands, entities);
-
         Self {
-            engine,
-            interpreter,
+            engine: PolicyEngine::new(policies),
+            interpreter: Interpreter::new(commands),
+            store: BasicEntityStore::new(entities),
         }
     }
 
-    pub fn entities(self) -> Entities {
-        self.interpreter.entity_store()
+    /// The current entity store.
+    pub fn entities(&self) -> &Entities {
+        self.store.entities()
+    }
+
+    /// Consume the authorizer and return its entity store.
+    pub fn into_entities(self) -> Entities {
+        self.store.into_entities()
     }
 
     // TODO: Refactor this function to a struct standalone
@@ -58,30 +74,87 @@ impl Authorizer {
         principal: &str,
         action: &str,
         resource: &str,
-    ) -> Result<Request, Box<dyn std::error::Error>> {
+    ) -> Result<Request, Box<ParseErrors>> {
         let principal_entity = (principal.parse()?, None);
         let action_entity = (action.parse()?, None);
         let resource_entity = (resource.parse()?, None);
 
-        Ok(Request::new::<RequestSchemaAllPass>(
+        let Ok(request) = Request::new::<RequestSchemaAllPass>(
             principal_entity,
             action_entity,
             resource_entity,
             Context::empty(),
             None,
             Extensions::none(),
-        )?)
+        );
+        Ok(request)
     }
 
-    pub fn is_authorized(
-        &mut self,
-        request: &Request,
-    ) -> Result<Decision, Box<dyn std::error::Error>> {
-        let entities = self.interpreter.clone().entity_store();
-        let result = self.engine.evaluate(request, &entities)?;
-        self.interpreter.execute(request, result.clone())?;
+    /// Answers `request` with Cedar's decision and runs the obligation for
+    /// that decision (Lean `isAuthorizedStrobilus`).
+    ///
+    /// The obligation runs on a copy of the store, which replaces the store
+    /// only if the obligation succeeds.
+    ///
+    /// # Errors
+    /// If the obligation fails, the store is left as it was before the
+    /// request and the error carries Cedar's decision. A policy enforcement
+    /// point must not grant access on error.
+    pub fn is_authorized(&mut self, request: &Request) -> Result<Decision, ObligationError> {
+        let result = self.engine.evaluate(request, self.store.entities());
+        let decision = result.decision;
+        // `skip` (also the default for an omitted `on allow` or `on deny`)
+        // leaves the store as it is: no need to copy it.
+        if let CommandKind::Skip = self.interpreter.obligation(decision).inner_kind() {
+            return Ok(decision);
+        }
+        match self
+            .interpreter
+            .execute(request, &result, self.store.clone())
+        {
+            Ok(store) => {
+                self.store = store;
+                Ok(decision)
+            }
+            Err(error) => Err(ObligationError { decision, error }),
+        }
+    }
+}
 
-        Ok(result.decision)
+/// Error returned by [`Authorizer::is_authorized`] when the obligation fails.
+///
+/// The entity store is left as it was before the request. Cedar's decision
+/// is kept, as Lean's `isAuthorizedStrobilus` returns it next to the result
+/// of the obligation, but a policy enforcement point must not grant access
+/// on this error.
+#[derive(Debug, Error)]
+#[error("the `{}` obligation failed: {error}", obligation_name(.decision))]
+pub struct ObligationError {
+    decision: Decision,
+    error: ExecutionError,
+}
+
+impl ObligationError {
+    /// Cedar's decision, which selected the obligation that failed.
+    pub fn decision(&self) -> Decision {
+        self.decision
+    }
+
+    /// The error raised by the obligation.
+    pub fn error(&self) -> &ExecutionError {
+        &self.error
+    }
+
+    /// Consume the error and return the error raised by the obligation.
+    pub fn into_error(self) -> ExecutionError {
+        self.error
+    }
+}
+
+fn obligation_name(decision: &Decision) -> &'static str {
+    match decision {
+        Decision::Allow => "on allow",
+        Decision::Deny => "on deny",
     }
 }
 
@@ -118,11 +191,7 @@ impl PolicyEngine {
         Self { engine, policy_set }
     }
 
-    pub fn evaluate(
-        &self,
-        request: &Request,
-        entities: &Entities,
-    ) -> Result<EvaluationResult, Box<dyn std::error::Error>> {
+    pub fn evaluate(&self, request: &Request, entities: &Entities) -> EvaluationResult {
         let partial = self
             .engine
             .is_authorized_core(request.clone(), &self.policy_set, entities);
@@ -134,12 +203,12 @@ impl PolicyEngine {
         let satisfied_forbids = filter_ids(partial.satisfied_forbids, |v| v);
         let false_forbids = filter_ids(partial.false_forbids, |v| &v.1);
 
-        Ok(EvaluationResult {
+        EvaluationResult {
             decision,
             satisfied_permits,
             false_permits,
             satisfied_forbids,
             false_forbids,
-        })
+        }
     }
 }

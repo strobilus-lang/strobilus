@@ -22,7 +22,7 @@ use std::{
 
 use cedar_policy_core::{
     ast::{Entity, EntityUID, PartialValue, Value},
-    entities::{Entities, NoEntitiesSchema, TCComputation},
+    entities::{Dereference, Entities, NoEntitiesSchema, TCComputation},
     extensions::Extensions,
 };
 
@@ -30,53 +30,71 @@ use smol_str::SmolStr;
 
 use crate::entities::{builder::EntityBuilder, error::EntityStoreError};
 
-/// All the operations you can perform *via* an EntityStore,
-/// each taking the `EntityUID` to identify the target.
-/// At this moment, the values of Attributes are represented as `Value`.
-/// In the future, for handle templating, we will switch to PartialValue
-/// as the original Entities provided by Cedar.
-// TODO(step 4): shrink `EntityStoreError` (it embeds `EntityUID`s) when errors are redesigned, then drop this allow.
-#[allow(clippy::result_large_err)]
-pub trait EntityStore {
-    /// Mutate the direct‐parent set of a given entity.
-    fn add_parent(&mut self, uid: &EntityUID, parent: EntityUID) -> Result<(), EntityStoreError>;
-    fn remove_parent(
-        &mut self,
-        uid: &EntityUID,
-        parent: &EntityUID,
-    ) -> Result<(), EntityStoreError>;
+/// The store operations behind the basic commands. Each one mirrors the
+/// function of the same name in Lean `Strobilus/Command/BasicCommand.lean`.
+///
+/// Operations take the store by value and return the updated store, like
+/// Lean's `Entities → Result Entities`. On error the store is consumed, so a
+/// caller that needs the previous state must keep a copy; this is how
+/// [`Authorizer`](crate::authorizer::Authorizer) makes obligations
+/// transactional.
+///
+/// Unlike Lean, implementations keep Cedar's invariant that the ancestor
+/// relation is transitively closed: hierarchy updates recompute the closure
+/// and fail if they would create a cycle.
+///
+/// Attribute values are `Value`s for now; templates may later need
+/// `PartialValue`s, as in Cedar's `Entities`.
+pub trait EntityStore: Sized {
+    /// The current entities, as seen by Cedar expressions.
+    fn entities(&self) -> &Entities;
 
-    /// Mutate the entity itself.
+    /// Add `parent` to the parents of `uid`.
+    ///
+    /// # Errors
+    /// [`EntityStoreError::EntityDoesNotExist`] if `uid` is not in the store.
+    fn add_parent(self, uid: &EntityUID, parent: EntityUID) -> Result<Self, EntityStoreError>;
+
+    /// Remove `parent` from the parents of `uid`; a no-op if it is not one.
+    ///
+    /// # Errors
+    /// [`EntityStoreError::EntityDoesNotExist`] if `uid` is not in the store.
+    fn remove_parent(self, uid: &EntityUID, parent: &EntityUID) -> Result<Self, EntityStoreError>;
+
+    /// Create the entity `uid`, or replace it if it exists.
     fn update_entity(
-        &mut self,
+        self,
         uid: EntityUID,
         attrs: BTreeMap<SmolStr, PartialValue>,
-        anc: HashSet<EntityUID>,
+        parents: HashSet<EntityUID>,
         tags: BTreeMap<SmolStr, PartialValue>,
-    ) -> Result<(), EntityStoreError>;
-    fn remove_entity(&mut self, uid: &EntityUID) -> Result<(), EntityStoreError>;
+    ) -> Result<Self, EntityStoreError>;
 
-    /// Mutate attributes.
+    /// Remove the entity `uid`; a no-op if it is not in the store.
+    fn remove_entity(self, uid: &EntityUID) -> Result<Self, EntityStoreError>;
+
+    /// Set the attribute `key` of `uid` to `value`, adding it if missing.
+    ///
+    /// # Errors
+    /// [`EntityStoreError::EntityDoesNotExist`] if `uid` is not in the store.
     fn update_attribute(
-        &mut self,
+        self,
         uid: &EntityUID,
         key: SmolStr,
         value: Value,
-    ) -> Result<(), EntityStoreError>;
-    fn remove_attribute(&mut self, uid: &EntityUID, key: &SmolStr) -> Result<(), EntityStoreError>;
+    ) -> Result<Self, EntityStoreError>;
 
-    /// Consume the store and produce Cedar’s `Entities` in one bulk step.
+    /// Remove the attribute `key` of `uid`; a no-op if it is not set.
+    ///
+    /// # Errors
+    /// [`EntityStoreError::EntityDoesNotExist`] if `uid` is not in the store.
+    fn remove_attribute(self, uid: &EntityUID, key: &str) -> Result<Self, EntityStoreError>;
+
+    /// Consume the store and produce Cedar’s `Entities`.
     fn into_entities(self) -> Entities;
-
-    /*     /// Mutate the indirect‐ancestor set.
-    fn add_indirect_ancestor(&mut self, uid: &EntityUID, anc: EntityUID);
-    fn remove_indirect_ancestor(&mut self, uid: &EntityUID, anc: &EntityUID);
-
-    /// Mutate tags.
-    fn add_tag(&mut self, uid: &EntityUID, key: SmolStr, value: Value);
-    fn remove_tag(&mut self, uid: &EntityUID, key: &SmolStr); */
 }
 
+/// An [`EntityStore`] over Cedar's [`Entities`].
 #[derive(Debug, Default, Clone)]
 pub struct BasicEntityStore {
     inner: Entities,
@@ -87,136 +105,85 @@ impl BasicEntityStore {
         Self { inner: entities }
     }
 
-    fn entity(&self, uid: &EntityUID) -> Option<Entity> {
-        let entity_deref = self.inner.entity(uid);
-
-        match entity_deref {
-            cedar_policy_core::entities::Dereference::Data(content) => Some(content.clone()),
-            _ => None,
+    /// Lean `findOrErr uid entityDoesNotExist`.
+    fn find(&self, uid: &EntityUID) -> Result<&Entity, EntityStoreError> {
+        match self.inner.entity(uid) {
+            Dereference::Data(entity) => Ok(entity),
+            _ => Err(EntityStoreError::EntityDoesNotExist(Box::new(uid.clone()))),
         }
     }
 
-    // TODO(step 4): shrink `EntityStoreError` (it embeds `EntityUID`s) when errors are redesigned, then drop this allow.
-    #[allow(clippy::result_large_err)]
-    fn update_entity(&mut self, entity: Entity) -> Result<(), EntityStoreError> {
-        match self.inner.clone().upsert_entities(
+    fn upsert(self, entity: Entity) -> Result<Self, EntityStoreError> {
+        let inner = self.inner.upsert_entities(
             iter::once(Arc::new(entity)),
             None::<&NoEntitiesSchema>,
             TCComputation::ComputeNow,
             Extensions::none(),
-        ) {
-            Ok(new_entities) => {
-                self.inner = new_entities;
-                Ok(())
-            }
-            Err(_) => Err(EntityStoreError::BuildEntities),
-        }
+        )?;
+        Ok(Self { inner })
     }
 }
 
 impl EntityStore for BasicEntityStore {
-    fn add_parent(&mut self, uid: &EntityUID, parent: EntityUID) -> Result<(), EntityStoreError> {
-        if let Some(mut entity) = self.entity(uid) {
-            entity.add_parent(parent);
-            self.update_entity(entity)?;
-            Ok(())
-        } else {
-            Err(EntityStoreError::EntityNotFound(uid.clone()))
-        }
+    fn entities(&self) -> &Entities {
+        &self.inner
     }
 
-    fn remove_parent(
-        &mut self,
-        uid: &EntityUID,
-        parent: &EntityUID,
-    ) -> Result<(), EntityStoreError> {
-        if let Some(mut entity) = self.entity(uid) {
-            entity.remove_parent(parent);
-            self.update_entity(entity)?;
-            Ok(())
-        } else {
-            Err(EntityStoreError::EntityNotFound(uid.clone()))
-        }
+    fn add_parent(self, uid: &EntityUID, parent: EntityUID) -> Result<Self, EntityStoreError> {
+        let mut entity = self.find(uid)?.clone();
+        entity.add_parent(parent);
+        self.upsert(entity)
+    }
+
+    fn remove_parent(self, uid: &EntityUID, parent: &EntityUID) -> Result<Self, EntityStoreError> {
+        let mut entity = self.find(uid)?.clone();
+        entity.remove_parent(parent);
+        self.upsert(entity)
     }
 
     fn update_entity(
-        &mut self,
+        self,
         uid: EntityUID,
         attrs: BTreeMap<SmolStr, PartialValue>,
         parents: HashSet<EntityUID>,
         tags: BTreeMap<SmolStr, PartialValue>,
-    ) -> Result<(), EntityStoreError> {
+    ) -> Result<Self, EntityStoreError> {
         let mut builder = EntityBuilder::new(uid);
         builder
             .with_attrs(attrs)
             .with_parents(parents)
             .with_tags(tags);
-        self.update_entity(builder.build())
+        self.upsert(builder.build())
     }
 
-    fn remove_entity(&mut self, uid: &EntityUID) -> Result<(), EntityStoreError> {
-        if self.entity(uid).is_some() {
-            if let Ok(new_entities) = self
-                .inner
-                .clone()
-                .remove_entities(iter::once(uid.clone()), TCComputation::ComputeNow)
-            {
-                self.inner = new_entities;
-                Ok(())
-            } else {
-                Err(EntityStoreError::BuildEntities)
-            }
-        } else {
-            Err(EntityStoreError::EntityNotFound(uid.clone()))
+    fn remove_entity(self, uid: &EntityUID) -> Result<Self, EntityStoreError> {
+        if self.find(uid).is_err() {
+            return Ok(self);
         }
+        let inner = self
+            .inner
+            .remove_entities(iter::once(uid.clone()), TCComputation::ComputeNow)?;
+        Ok(Self { inner })
     }
 
     fn update_attribute(
-        &mut self,
+        self,
         uid: &EntityUID,
         key: SmolStr,
         value: Value,
-    ) -> Result<(), EntityStoreError> {
-        if let Some(entity) = self.entity(uid) {
-            let mut builder = EntityBuilder::from_entity_ref(&entity);
-            builder.add_attr(key, PartialValue::from(value));
-            self.update_entity(builder.build())?;
-            Ok(())
-        } else {
-            Err(EntityStoreError::EntityNotFound(uid.clone()))
-        }
+    ) -> Result<Self, EntityStoreError> {
+        let mut builder = EntityBuilder::from_entity_ref(self.find(uid)?);
+        builder.add_attr(key, PartialValue::from(value));
+        self.upsert(builder.build())
     }
 
-    fn remove_attribute(&mut self, uid: &EntityUID, key: &SmolStr) -> Result<(), EntityStoreError> {
-        if let Some(entity) = self.entity(uid) {
-            let mut builder = EntityBuilder::from_entity_ref(&entity);
-            builder.remove_attr(key);
-            self.update_entity(builder.build())?;
-            Ok(())
-        } else {
-            Err(EntityStoreError::EntityNotFound(uid.clone()))
-        }
+    fn remove_attribute(self, uid: &EntityUID, key: &str) -> Result<Self, EntityStoreError> {
+        let mut builder = EntityBuilder::from_entity_ref(self.find(uid)?);
+        builder.remove_attr(key);
+        self.upsert(builder.build())
     }
 
     fn into_entities(self) -> Entities {
         self.inner
     }
-
-    /*
-    fn add_indirect_ancestor(&mut self, uid: &EntityUID, anc: EntityUID) {
-        todo!()
-    }
-
-    fn remove_indirect_ancestor(&mut self, uid: &EntityUID, anc: &EntityUID) {
-        todo!()
-    }
-
-    fn add_tag(&mut self, uid: &EntityUID, key: SmolStr, value: Value) {
-        todo!()
-    }
-
-    fn remove_tag(&mut self, uid: &EntityUID, key: &SmolStr) {
-        todo!()
-    }
-    */
 }

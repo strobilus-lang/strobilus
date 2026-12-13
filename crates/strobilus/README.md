@@ -25,8 +25,11 @@ let request = Request::new(
     None
 )?;
 
-// Here there is the evaluation of the request
-let decision = authorizer.is_authorized(request);
+// Evaluate the request and run the obligation for the decision.
+// If the obligation fails, the entity store is left unchanged and an
+// `ObligationError` is returned; `err.decision()` still gives Cedar's
+// decision, but access must not be granted on `Err`.
+let decision = authorizer.is_authorized(request)?;
 
 // Print the store after the authorization
 println!(

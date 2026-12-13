@@ -32,7 +32,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         None,
     )?;
 
-    authorizer.is_authorized(request);
+    authorizer.is_authorized(request)?;
 
     println!("--- Entity store AFTER: {:?}", authorizer.to_json_value());
 

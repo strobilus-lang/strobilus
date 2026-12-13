@@ -35,7 +35,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         None,
     )?;
 
-    println!("Can B talk to A?: {:?}", authorizer.is_authorized(request));
+    println!("Can B talk to A?: {:?}", authorizer.is_authorized(request)?);
 
     request = Request::new(
         r#"Microservice::"B""#.parse()?,
@@ -45,7 +45,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         None,
     )?;
 
-    println!("Can B talk to C?: {:?}", authorizer.is_authorized(request));
+    println!("Can B talk to C?: {:?}", authorizer.is_authorized(request)?);
 
     println!(
         "--- Entity store AFTER: {:?}",
@@ -62,7 +62,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     println!(
         "Can B talk to A again?: {:?}",
-        authorizer.is_authorized(request)
+        authorizer.is_authorized(request)?
     );
 
     Ok(())

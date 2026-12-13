@@ -18,5 +18,6 @@ mod builder;
 mod error;
 pub mod store;
 
+pub use error::EntityStoreError;
 pub use store::BasicEntityStore;
 pub use store::EntityStore;

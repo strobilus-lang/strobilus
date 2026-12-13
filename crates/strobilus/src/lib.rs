@@ -32,6 +32,9 @@ pub use api::*;
 
 pub use strobilus_core::ast::CommandSet;
 use strobilus_core::authorizer;
+pub use strobilus_core::authorizer::ObligationError;
+pub use strobilus_core::entities::EntityStoreError;
+pub use strobilus_core::interpreter::{CommandName, ExecutionError, ExpectedType};
 
 /// Authorizer object, which provides responses to authorization queries
 #[derive(Debug, Clone)]
@@ -47,7 +50,7 @@ impl StrobilusAuthorizer {
     }
 
     pub fn entities(self) -> Entities {
-        Entities(self.0.entities())
+        Entities(self.0.into_entities())
     }
 
     /// Dump an `Entities` object into an in-memory JSON object.
@@ -57,21 +60,73 @@ impl StrobilusAuthorizer {
     ///
     /// To read an `Entities` object from JSON, use
     /// [`Entities::from_json_file`], [`Entities::from_json_value`], or [`Entities::from_json_str`].
-    #[allow(
-        clippy::result_large_err,
-        reason = "returns Cedar's `EntitiesError` as is; boxing it would change the public API (TODO(step 4): revisit with the error redesign)"
-    )]
-    pub fn to_json_value(
-        &self,
-    ) -> Result<serde_json::Value, cedar_policy_core::entities::err::EntitiesError> {
-        self.0.clone().entities().to_json_value()
+    pub fn to_json_value(&self) -> Result<serde_json::Value, Box<entities_errors::EntitiesError>> {
+        self.0.entities().to_json_value().map_err(Box::new)
     }
 
-    pub fn is_authorized(&mut self, request: Request) -> Decision {
-        match self.0.is_authorized(&request.0) {
-            Ok(decision) => decision,
-            Err(_) => Decision::Deny,
-        }
+    /// Answers `request` with Cedar's decision, then runs the `on allow` or
+    /// `on deny` obligation for that decision on the entity store.
+    ///
+    /// The obligation runs on a copy of the store, which replaces the store
+    /// only if the whole obligation succeeds. While it runs, the store also
+    /// contains `Justification::"Permits"` and `Justification::"Forbids"`,
+    /// whose `satisfied` and `unsatisfied` attributes list the
+    /// `@strobilus_id` annotations of the permit (respectively forbid)
+    /// policies that were and were not satisfied.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ObligationError`] if the obligation fails. The entity
+    /// store is then exactly as it was before the request, and
+    /// [`ObligationError::decision`] still gives Cedar's decision.
+    ///
+    /// A policy enforcement point must not grant access when this method
+    /// returns `Err`, even if that decision is [`Decision::Allow`]. Using `?`
+    /// on the result fails closed.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use std::str::FromStr;
+    /// use strobilus::{
+    ///     Context, Decision, Entities, EntityUid, PolicySet, Request, StrobilusAuthorizer,
+    ///     parse_obligations,
+    /// };
+    ///
+    /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
+    /// let policies = PolicySet::from_str("permit(principal, action, resource);")?;
+    /// let entities = Entities::from_json_str(
+    ///     r#"[{"uid": {"type": "User", "id": "alice"}, "attrs": {"visits": 0}, "parents": []}]"#,
+    ///     None,
+    /// )?;
+    /// let obligations = parse_obligations(
+    ///     r#"on allow { updateAttribute(principal, "visits", principal.visits + 1); }"#,
+    /// )?;
+    /// let mut authorizer = StrobilusAuthorizer::new(policies, obligations, entities);
+    ///
+    /// let request = |user: &str| {
+    ///     Request::new(
+    ///         EntityUid::from_str(&format!(r#"User::"{user}""#))?,
+    ///         EntityUid::from_str(r#"Action::"view""#)?,
+    ///         EntityUid::from_str(r#"Page::"home""#)?,
+    ///         Context::empty(),
+    ///         None,
+    ///     )
+    ///     .map_err(Box::<dyn std::error::Error>::from)
+    /// };
+    ///
+    /// // The obligation succeeds: `alice` now has one visit.
+    /// assert_eq!(authorizer.is_authorized(request("alice")?)?, Decision::Allow);
+    ///
+    /// // Cedar allows `bob`, but he is not in the store, so the obligation
+    /// // fails: the store is unchanged and access must be denied.
+    /// let error = authorizer.is_authorized(request("bob")?).unwrap_err();
+    /// assert_eq!(error.decision(), Decision::Allow);
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn is_authorized(&mut self, request: Request) -> Result<Decision, ObligationError> {
+        self.0.is_authorized(&request.0)
     }
 }
 
@@ -97,5 +152,97 @@ pub fn parse_obligations_file(path: &str) -> Result<CommandSet, Box<dyn std::err
         Ok(text) => strobilus_core::parse_obligations(&text)
             .map_err(|e| format!("Failed to parse obligations from {}: {}", path, e).into()),
         Err(e) => Err(Box::new(e)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::str::FromStr;
+
+    use super::*;
+
+    const ENTITIES: &str = r#"[
+        { "uid": { "type": "User", "id": "alice" }, "attrs": { "counter": 1 }, "parents": [] }
+    ]"#;
+
+    fn authorizer(policies: &str, obligations: &str) -> StrobilusAuthorizer {
+        StrobilusAuthorizer::new(
+            PolicySet::from_str(policies).expect("valid policies"),
+            parse_obligations(obligations).expect("valid obligations"),
+            Entities::from_json_str(ENTITIES, None).expect("valid entities"),
+        )
+    }
+
+    fn request() -> Request {
+        Request::new(
+            r#"User::"alice""#.parse().expect("valid UID"),
+            r#"Action::"read""#.parse().expect("valid UID"),
+            r#"Document::"doc""#.parse().expect("valid UID"),
+            Context::empty(),
+            None,
+        )
+        .expect("valid request")
+    }
+
+    fn store(authorizer: &StrobilusAuthorizer) -> serde_json::Value {
+        authorizer.to_json_value().expect("serializable store")
+    }
+
+    #[test]
+    fn is_authorized_returns_the_decision_and_commits_the_obligation() {
+        let mut authorizer = authorizer(
+            "permit(principal, action, resource);",
+            r#"on allow { updateAttribute(principal, "counter", principal.counter - 1); }"#,
+        );
+
+        assert_eq!(
+            authorizer
+                .is_authorized(request())
+                .expect("obligation succeeds"),
+            Decision::Allow
+        );
+        assert_eq!(store(&authorizer)[0]["attrs"]["counter"], 0);
+    }
+
+    #[test]
+    fn is_authorized_error_keeps_the_decision_and_the_store() {
+        let mut authorizer = authorizer(
+            "permit(principal, action, resource);",
+            r#"on allow {
+                updateAttribute(principal, "counter", 0);
+                updateAttribute(resource, "read", true);
+            }"#,
+        );
+        let before = store(&authorizer);
+
+        let error = authorizer
+            .is_authorized(request())
+            .expect_err("`resource` does not exist");
+
+        assert_eq!(error.decision(), Decision::Allow);
+        assert!(matches!(
+            error.error(),
+            ExecutionError::EntityDoesNotExist {
+                command: CommandName::UpdateAttribute,
+                ..
+            }
+        ));
+        assert_eq!(store(&authorizer), before);
+    }
+
+    #[test]
+    fn is_authorized_runs_the_on_deny_obligation() {
+        let mut authorizer = authorizer(
+            "forbid(principal, action, resource);",
+            r#"on deny { updateAttribute(principal, "counter", 0); }"#,
+        );
+
+        assert_eq!(
+            authorizer
+                .is_authorized(request())
+                .expect("obligation succeeds"),
+            Decision::Deny
+        );
+        assert_eq!(store(&authorizer)[0]["attrs"]["counter"], 0);
     }
 }

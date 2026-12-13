@@ -14,42 +14,32 @@
  * limitations under the License.
  */
 
-use cedar_policy_core::ast::EntityUID;
-use smol_str::SmolStr;
+use cedar_policy_core::{ast::EntityUID, entities::err::EntitiesError};
 use thiserror::Error;
 
+use crate::DisplayChain;
+
+/// Error returned by the [`EntityStore`](super::EntityStore) operations.
+///
+/// Large payloads are boxed to keep `Result`s small.
 #[derive(Debug, Error)]
 pub enum EntityStoreError {
+    /// The target entity is not in the store. Lean: `entityDoesNotExist`,
+    /// raised by `findOrErr` in `UpdateAttribute`, `RemoveAttribute`,
+    /// `AddParent` and `RemoveParent`.
     #[error("entity `{0}` does not exist")]
-    EntityNotFound(EntityUID),
+    EntityDoesNotExist(Box<EntityUID>),
 
-    #[error("entity `{0}` already exists")]
-    EntityAlreadyExists(EntityUID),
+    /// Cedar rejected the updated store. Without a schema this happens when
+    /// recomputing the transitive closure finds a cycle in the entity
+    /// hierarchy. No Lean counterpart: Lean edits the ancestor set directly
+    /// and neither recomputes the transitive closure nor checks for cycles.
+    #[error("the entity store rejected the update: {}", DisplayChain(.0))]
+    Entities(Box<EntitiesError>),
+}
 
-    #[error("parent `{parent}` not found for entity `{child}`")]
-    ParentNotFound { child: EntityUID, parent: EntityUID },
-
-    #[error("entity `{child}` already has parent `{parent}`")]
-    ParentAlreadyExists { child: EntityUID, parent: EntityUID },
-
-    #[error("entity `{child}` does not have parent `{parent}`")]
-    ParentDoesNotExist { child: EntityUID, parent: EntityUID },
-
-    #[error("cycle detected when adding `{parent}` as parent of `{child}`")]
-    CycleDetected { child: EntityUID, parent: EntityUID },
-
-    #[error("attribute `{key}` not found on entity `{uid}`")]
-    AttributeNotFound { uid: EntityUID, key: SmolStr },
-
-    #[error("attribute `{key}` already exists on entity `{uid}`")]
-    AttributeAlreadyExists { uid: EntityUID, key: SmolStr },
-
-    #[error("invalid attribute value for `{key}` on entity `{uid}`")]
-    InvalidAttributeValue { uid: EntityUID, key: SmolStr },
-
-    #[error("invalid ancestor relationship for entity `{0}`")]
-    InvalidAncestor(EntityUID),
-
-    #[error("failed to build Entities structure")]
-    BuildEntities,
+impl From<EntitiesError> for EntityStoreError {
+    fn from(error: EntitiesError) -> Self {
+        Self::Entities(Box::new(error))
+    }
 }
