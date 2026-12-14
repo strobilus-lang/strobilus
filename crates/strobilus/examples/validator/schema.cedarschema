@@ -1,0 +1,16 @@
+entity Group;
+
+entity User in [Group] {
+    counter: Long,
+    active: Bool,
+    nickname?: String,
+};
+
+entity Document {
+    owner: User,
+};
+
+action read appliesTo {
+    principal: [User],
+    resource: [Document],
+};

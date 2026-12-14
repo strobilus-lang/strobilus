@@ -35,6 +35,116 @@ use strobilus_core::authorizer;
 pub use strobilus_core::authorizer::ObligationError;
 pub use strobilus_core::entities::EntityStoreError;
 pub use strobilus_core::interpreter::{CommandName, ExecutionError, ExpectedType};
+use strobilus_core::validator;
+pub use strobilus_core::validator::{
+    StrobilusTypeError, StrobilusTypeWarning, StrobilusValidationResult,
+};
+
+/// Typechecks obligations against a schema before they run, following the
+/// type system of the Lean formalization (`Strobilus/Validation`). There,
+/// a well-typed obligation, run on a request and entities that conform to
+/// the schema, fails only on a missing entity, an extension function error
+/// or an integer overflow (`validation_is_sound`). The Rust entity store
+/// can also reject updates that Lean has no counterpart for, such as an
+/// `addParent` that creates a cycle.
+///
+/// [`validate`](Self::validate) typechecks the `on allow` and the `on deny`
+/// obligation separately, each starting from no known attributes, in every
+/// request environment of the schema (every principal type, action and
+/// resource type that an action applies to). Expressions are typed by
+/// Cedar's strict validator, so an attribute access must be guarded by
+/// `has` when the attribute is optional, for instance. Commands also update
+/// what is known: `updateAttribute(e, "a", v)` makes `e.a` safe to read
+/// afterwards, while `removeAttribute`, `addParent`, `removeParent`,
+/// `updateEntity` and `removeEntity` forget what they may invalidate.
+///
+/// The Lean rules are stricter than Cedar in a few places:
+/// - the value given to an attribute must have exactly the type that the
+///   schema declares, without subtyping. The literals `true` and `false`
+///   have the types `True` and `False`, so `updateAttribute(principal,
+///   "active", true)` is rejected when `active` is a `Bool`;
+/// - in `updateEntity(uid, attrs, parents)`, `attrs` must give every
+///   required attribute and only declared attributes, with exactly their
+///   types and the same optionality. The attributes of a record literal are
+///   required, so a record literal cannot set an optional attribute;
+///   `parents` must be a set literal `[...]` of entities of parent types;
+/// - when an `if` condition is always true (or always false), the branch
+///   that never runs is not typechecked; a warning reports it.
+///
+/// Expression types come from Cedar's typechecker, which is not identical to
+/// Lean `typeOf`, so the result can differ from Lean's in both directions.
+/// Known cases:
+/// - Cedar types `==` between two non-entity literals, such as `"a" == "a"`
+///   or `1 == 2`, as `Bool`, where Lean infers `True` or `False`. With exact
+///   type equality, `updateAttribute(principal, "active", "a" == "a")` is
+///   accepted here and rejected by Lean; an `if` on such a condition
+///   typechecks both branches here and only one in Lean.
+/// - Cedar resolves `action == Action::"read"` in each request environment,
+///   giving `True` or `False`, where Lean infers `Bool` for obligations. So
+///   `updateAttribute(principal, "active", action == Action::"read")` is
+///   rejected here and accepted by Lean, and an `if` on such a condition
+///   typechecks only the branch that can run in that environment.
+///
+/// These cases change how precise a type is, not whether a value conforms
+/// to it, but an obligation that only this validator accepts is outside what
+/// `validation_is_sound` covers.
+///
+/// As in Lean, a schema without request environments (no action applies to
+/// a principal type and a resource type) makes every obligation valid.
+/// Policies are not checked: validate them with [`Validator`].
+///
+/// # Examples
+///
+/// ```
+/// use strobilus::{Schema, StrobilusTypeError, StrobilusValidator, parse_obligations};
+///
+/// # fn main() -> Result<(), Box<dyn std::error::Error>> {
+/// let (schema, _warnings) = Schema::from_cedarschema_str(
+///     r#"
+///     entity User { counter: Long, active: Bool, nickname?: String };
+///     entity Document;
+///     action read appliesTo { principal: [User], resource: [Document] };
+///     "#,
+/// )?;
+///
+/// let obligations = parse_obligations(
+///     r#"on allow {
+///         updateAttribute(principal, "counter", principal.counter + 1);
+///         if (principal has nickname) then {
+///             removeAttribute(principal, "nickname");
+///         }
+///     }"#,
+/// )?;
+/// assert!(StrobilusValidator::new(obligations, schema.clone()).validate().is_valid());
+///
+/// let obligations = parse_obligations(
+///     r#"on allow { updateAttribute(principal, "active", true); }"#,
+/// )?;
+/// let result = StrobilusValidator::new(obligations, schema).validate();
+/// assert!(matches!(
+///     result.errors(),
+///     [StrobilusTypeError::AttributeTypeMismatch { .. }]
+/// ));
+/// # Ok(())
+/// # }
+/// ```
+#[derive(Debug, Clone)]
+pub struct StrobilusValidator(validator::Validator);
+
+impl StrobilusValidator {
+    /// A validator for `commands` against `schema`.
+    pub fn new(commands: CommandSet, schema: Schema) -> Self {
+        Self(validator::Validator::new(commands, schema.0))
+    }
+
+    /// Typechecks the obligations. The errors and warnings of the result
+    /// are deduplicated over request environments and sorted by source
+    /// location; the obligations are well-typed if
+    /// [`StrobilusValidationResult::is_valid`] holds.
+    pub fn validate(&self) -> StrobilusValidationResult {
+        self.0.validate()
+    }
+}
 
 /// Authorizer object, which provides responses to authorization queries
 #[derive(Debug, Clone)]

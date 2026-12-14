@@ -99,8 +99,7 @@ dependencies = [
 [[package]]
 name = "cedar-policy-core"
 version = "4.5.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7dda1924b69cc47f602d839782f3a9c5369f545897276c20fec9e2026562142e"
+source = "git+https://github.com/strobilus-lang/cedar.git?tag=strobilus-4.5.0-r1#1a00702f18e26980ab7195368958d4b360a20b9c"
 dependencies = [
  "chrono",
  "educe",

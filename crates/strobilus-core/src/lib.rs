@@ -23,6 +23,7 @@ pub mod authorizer;
 pub mod entities;
 pub mod interpreter;
 pub mod parser;
+pub mod validator;
 
 pub fn parse_obligations(path: &str) -> Result<CommandSet, Box<dyn std::error::Error + '_>> {
     let cst = parser::parse_command_set(path)?;

@@ -27,7 +27,7 @@ pub enum Command {
     // Basic commands
     AddParent(Node<Expr>, Node<Expr>),
     RemoveParent(Node<Expr>, Node<Expr>),
-    UpdateEntity(Node<Expr>, Node<Expr>, Node<Expr>, Node<Expr>),
+    UpdateEntity(Node<Expr>, Node<Expr>, Node<Expr>),
     RemoveEntity(Node<Expr>),
     UpdateAttribute(Node<Expr>, Node<Str>, Node<Expr>),
     RemoveAttribute(Node<Expr>, Node<Str>),

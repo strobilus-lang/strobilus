@@ -39,9 +39,10 @@ println!(
 ```
 
 ## Examples
-In the `./examples` directory, there are two examples you can run:
+In the `./examples` directory, there are three examples you can run:
 - `counter`, where after each request, a user's counter is decremented by one;
-- `microservices`, in which two microservices (A and B, respectively) can communicate with each other until B communicates with C.
+- `microservices`, in which two microservices (A and B, respectively) can communicate with each other until B communicates with C;
+- `validator`, which typechecks a valid and an invalid set of obligations against a schema with `StrobilusValidator` and prints the errors.
 
 ## License
 This project is licensed under the Apache-2.0 License.

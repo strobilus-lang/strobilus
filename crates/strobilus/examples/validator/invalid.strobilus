@@ -1,0 +1,15 @@
+on allow {
+    // `active` is a Bool, and the literal `false` has type False: the types
+    // must be exactly equal.
+    updateAttribute(principal, "active", false);
+    // `nickname` is optional: reading it needs a `has` guard.
+    updateAttribute(principal, "counter", principal.nickname);
+    // `counter` is required, so it cannot be removed.
+    removeAttribute(principal, "counter");
+    // A document cannot be a parent of a user.
+    addParent(principal, Document::"report");
+}
+on deny {
+    // `updateEntity` must give every required attribute of `User`.
+    updateEntity(User::"guest", {counter: 0}, []);
+}

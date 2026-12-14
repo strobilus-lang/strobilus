@@ -97,8 +97,9 @@ impl ExecutionError {
     }
 }
 
-/// The command, or the `if` condition, whose execution failed.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// The command, or the `if` condition, whose execution or typechecking
+/// failed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum CommandName {
     UpdateAttribute,
@@ -133,8 +134,7 @@ pub enum ExpectedType {
     EntityUid,
     /// A boolean. Lean: `Value.asBool`.
     Bool,
-    /// A record, as the attributes (and, in Rust only, the tags) of
-    /// `updateEntity`.
+    /// A record, as the attributes of `updateEntity`.
     Record,
     /// A set, as the ancestors of `updateEntity`.
     Set,

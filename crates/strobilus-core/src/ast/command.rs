@@ -14,13 +14,15 @@
  * limitations under the License.
  */
 
-use cedar_policy_core::ast::Expr;
+use cedar_policy_core::{ast::Expr, parser::Loc};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CommandKind<T = ()> {
     AddParent(Expr<T>, Expr<T>),
     RemoveParent(Expr<T>, Expr<T>),
-    UpdateEntity(Box<Expr<T>>, Box<Expr<T>>, Box<Expr<T>>, Box<Expr<T>>),
+    /// `updateEntity(uid, attrs, parents)`: the entity gets exactly these
+    /// attributes and parents, and no tags.
+    UpdateEntity(Box<Expr<T>>, Box<Expr<T>>, Box<Expr<T>>),
     RemoveEntity(Expr<T>),
     UpdateAttribute(Expr<T>, String, Expr<T>),
     RemoveAttribute(Expr<T>, String),
@@ -32,11 +34,23 @@ pub enum CommandKind<T = ()> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Command<T = ()> {
     pub kind: CommandKind<T>,
+    /// Where the command is in the source, if it was parsed from source.
+    pub loc: Option<Loc>,
 }
 
 impl<T> Command<T> {
+    /// A command with no source location.
+    pub fn new(kind: CommandKind<T>) -> Self {
+        Self { kind, loc: None }
+    }
+
     pub fn inner_kind(&self) -> &CommandKind<T> {
         &self.kind
+    }
+
+    /// Where the command is in the source, if it was parsed from source.
+    pub fn source_loc(&self) -> Option<&Loc> {
+        self.loc.as_ref()
     }
 }
 
@@ -49,12 +63,8 @@ pub struct CommandSet<T = ()> {
 impl<T> CommandSet<T> {
     pub fn new() -> Self {
         Self {
-            on_allow: Box::new(Command {
-                kind: CommandKind::Skip,
-            }),
-            on_deny: Box::new(Command {
-                kind: CommandKind::Skip,
-            }),
+            on_allow: Box::new(Command::new(CommandKind::Skip)),
+            on_deny: Box::new(Command::new(CommandKind::Skip)),
         }
     }
 }

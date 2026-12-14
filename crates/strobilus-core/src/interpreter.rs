@@ -151,19 +151,16 @@ pub fn run_command<S: EntityStore>(
                     .remove_parent(&uid, &parent)
                     .map_err(|error| step.store_error(error, uid_expr))?
             }
-            CommandKind::UpdateEntity(uid_expr, attrs_expr, ancestors_expr, tags_expr) => {
+            CommandKind::UpdateEntity(uid_expr, attrs_expr, ancestors_expr) => {
                 let step = Step::new(CommandName::UpdateEntity, request);
                 let uid = step.evaluate_uid(uid_expr, &store)?;
                 let attrs = step.evaluate(attrs_expr, &store)?;
                 let ancestors = step.evaluate(ancestors_expr, &store)?;
                 let attrs = step.record(&attrs, attrs_expr)?;
                 let ancestors = step.uid_set(&ancestors, ancestors_expr)?;
-                // The tags argument has no Lean counterpart; it is evaluated
-                // and checked after everything Lean checks.
-                let tags = step.evaluate(tags_expr, &store)?;
-                let tags = step.record(&tags, tags_expr)?;
+                // Lean `UpdateEntity` gives the entity no tags.
                 store
-                    .update_entity(uid, attrs, ancestors, tags)
+                    .update_entity(uid, attrs, ancestors, BTreeMap::new())
                     .map_err(|error| step.store_error(error, uid_expr))?
             }
             CommandKind::RemoveEntity(uid_expr) => {

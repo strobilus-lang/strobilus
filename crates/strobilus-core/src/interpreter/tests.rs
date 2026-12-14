@@ -201,7 +201,7 @@ fn sequence_threads_the_store() {
 #[test]
 fn sequence_sees_entities_created_earlier() {
     let store = run_ok(
-        r#"updateEntity(User::"bob", {"counter": 1}, [], {});
+        r#"updateEntity(User::"bob", {"counter": 1}, []);
            updateAttribute(User::"bob", "counter", User::"bob".counter + 1);"#,
     );
     assert_eq!(
@@ -473,7 +473,7 @@ fn remove_parent_requires_entity_uids() {
 
 #[test]
 fn update_entity_creates_an_entity() {
-    let store = run_ok(r#"updateEntity(User::"bob", {"counter": 1}, [Group::"staff"], {"t": 2});"#);
+    let store = run_ok(r#"updateEntity(User::"bob", {"counter": 1}, [Group::"staff"]);"#);
     assert_eq!(
         attr(&store, r#"User::"bob""#, "counter").as_deref(),
         Some("1")
@@ -482,12 +482,11 @@ fn update_entity_creates_an_entity() {
         parents(&store, r#"User::"bob""#),
         set(&[r#"Group::"staff""#])
     );
-    assert_eq!(tag(&store, r#"User::"bob""#, "t").as_deref(), Some("2"));
 }
 
 #[test]
 fn update_entity_replaces_an_entity() {
-    let store = run_ok(r#"updateEntity(principal, {"level": 3}, [], {});"#);
+    let store = run_ok(r#"updateEntity(principal, {"level": 3}, []);"#);
     assert_eq!(
         attr(&store, r#"User::"alice""#, "level").as_deref(),
         Some("3")
@@ -498,7 +497,7 @@ fn update_entity_replaces_an_entity() {
 
 #[test]
 fn update_entity_requires_an_entity_uid() {
-    let error = run_err(r#"updateEntity("bob", {}, [], {});"#);
+    let error = run_err(r#"updateEntity("bob", {}, []);"#);
     assert_type_error(
         error,
         CommandName::UpdateEntity,
@@ -509,7 +508,7 @@ fn update_entity_requires_an_entity_uid() {
 
 #[test]
 fn update_entity_requires_a_record_of_attributes() {
-    let error = run_err(r#"updateEntity(User::"bob", 1, [], {});"#);
+    let error = run_err(r#"updateEntity(User::"bob", 1, []);"#);
     assert_type_error(
         error,
         CommandName::UpdateEntity,
@@ -520,7 +519,7 @@ fn update_entity_requires_a_record_of_attributes() {
 
 #[test]
 fn update_entity_requires_a_set_of_ancestors() {
-    let error = run_err(r#"updateEntity(User::"bob", {}, Group::"staff", {});"#);
+    let error = run_err(r#"updateEntity(User::"bob", {}, Group::"staff");"#);
     assert_type_error(
         error,
         CommandName::UpdateEntity,
@@ -531,7 +530,7 @@ fn update_entity_requires_a_set_of_ancestors() {
 
 #[test]
 fn update_entity_requires_entity_uid_ancestors() {
-    let error = run_err(r#"updateEntity(User::"bob", {}, [Group::"staff", "all"], {});"#);
+    let error = run_err(r#"updateEntity(User::"bob", {}, [Group::"staff", "all"]);"#);
     assert_type_error(
         error,
         CommandName::UpdateEntity,
@@ -541,14 +540,38 @@ fn update_entity_requires_entity_uid_ancestors() {
 }
 
 #[test]
-fn update_entity_requires_a_record_of_tags() {
-    let error = run_err(r#"updateEntity(User::"bob", {}, [], []);"#);
-    assert_type_error(
-        error,
-        CommandName::UpdateEntity,
-        ExpectedType::Record,
-        Type::Set,
+fn update_entity_resets_the_tags() {
+    let entities = EntityJsonParser::new(
+        None::<&NoEntitiesSchema>,
+        Extensions::all_available(),
+        TCComputation::ComputeNow,
+    )
+    .from_json_str(
+        r#"[{
+            "uid": { "type": "User", "id": "alice" },
+            "attrs": { "counter": 10 },
+            "parents": [],
+            "tags": { "t": 1 }
+        }]"#,
+    )
+    .expect("valid entities");
+    let obligations =
+        parse_obligations(r#"on allow { updateEntity(principal, {"counter": 0}, []); }"#)
+            .expect("valid obligation");
+    let before = BasicEntityStore::new(entities);
+    assert_eq!(tag(&before, r#"User::"alice""#, "t").as_deref(), Some("1"));
+    let store =
+        run_command(&obligations.on_allow, &request(), before).expect("the obligation succeeds");
+    assert_eq!(tag(&store, r#"User::"alice""#, "t"), None);
+    assert_eq!(
+        attr(&store, r#"User::"alice""#, "counter").as_deref(),
+        Some("0")
     );
+}
+
+#[test]
+fn update_entity_takes_three_arguments() {
+    assert!(parse_obligations(r#"on allow { updateEntity(User::"bob", {}, [], {}); }"#).is_err());
 }
 
 // BasicCommand.lean: `RemoveEntity`.

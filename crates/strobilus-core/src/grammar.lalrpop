@@ -105,9 +105,9 @@ BasicCommand: Node<Option<CstCommand>> = {
     // updateEntity
     <l:@L>
     UPDATEENTITY
-    "(" <e1: Expr> "," <e2: Expr> "," <e3: Expr> "," <e4: Expr>")"
+    "(" <e1: Expr> "," <e2: Expr> "," <e3: Expr> ")"
     <r:@R>
-    => Node::with_source_loc(Some(CstCommand::UpdateEntity(e1, e2, e3, e4)), Loc::new(l..r, Arc::clone(src))),
+    => Node::with_source_loc(Some(CstCommand::UpdateEntity(e1, e2, e3)), Loc::new(l..r, Arc::clone(src))),
     // removeEntity
     <l:@L>
     REMOVEENTITY

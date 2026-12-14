@@ -1,0 +1,15 @@
+on allow {
+    if (principal.counter > 0) then {
+        updateAttribute(principal, "counter", principal.counter - 1);
+        updateAttribute(principal, "active", principal.counter > 0);
+    } else {
+        updateAttribute(principal, "counter", 0);
+    }
+    if (principal has nickname) then {
+        updateAttribute(resource.owner, "nickname", principal.nickname);
+    }
+    addParent(principal, Group::"readers");
+}
+on deny {
+    updateAttribute(principal, "counter", 0);
+}

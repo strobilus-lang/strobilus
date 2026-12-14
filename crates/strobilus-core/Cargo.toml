@@ -1,6 +1,6 @@
 [package]
 name = "strobilus-core"
-description = "Parser, interpreter and authorizer behind the Strobilus stateful policy language"
+description = "Parser, interpreter, validator and authorizer behind the Strobilus stateful policy language"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

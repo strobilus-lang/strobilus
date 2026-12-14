@@ -71,7 +71,7 @@ fn failed_obligation_leaves_the_store_unchanged() {
         r#"on allow {
             updateAttribute(principal, "counter", 0);
             updateAttribute(principal, "permits", Justification::"Permits".satisfied);
-            updateEntity(User::"bob", {}, [], {});
+            updateEntity(User::"bob", {}, []);
             removeEntity(resource);
             updateAttribute(User::"ghost", "counter", 0);
         }"#,
