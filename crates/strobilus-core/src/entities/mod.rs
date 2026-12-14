@@ -16,7 +16,11 @@
 
 mod builder;
 mod error;
+#[cfg(feature = "concurrent")]
+pub(crate) mod recording;
 pub mod store;
+#[cfg(feature = "concurrent")]
+pub(crate) mod versioned;
 
 pub use error::EntityStoreError;
 pub use store::BasicEntityStore;

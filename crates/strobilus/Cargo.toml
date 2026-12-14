@@ -29,6 +29,8 @@ cool_asserts = "2.0"
 
 [features]
 symbolic = []
+# Concurrent authorizers, see `strobilus-core`.
+concurrent = ["strobilus-core/concurrent"]
 
 # The vendored Cedar API (`src/api.rs`, `src/api/`) keeps upstream's `cfg`s for
 # cedar-policy features that this crate does not provide; that code is never

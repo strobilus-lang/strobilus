@@ -80,15 +80,6 @@ impl EntityBuilder {
         self
     }
 
-    /// Insert or overwrite a collection of tags.
-    pub fn with_tags(
-        &mut self,
-        tags: impl IntoIterator<Item = (SmolStr, PartialValue)>,
-    ) -> &mut Self {
-        self.tags.extend(tags);
-        self
-    }
-
     /// Add a collection of direct parent UIDs.
     pub fn with_parents(&mut self, parents: impl IntoIterator<Item = EntityUID>) -> &mut Self {
         self.parents.extend(parents);

@@ -30,6 +30,11 @@
 mod api;
 pub use api::*;
 
+#[cfg(feature = "concurrent")]
+mod concurrent;
+#[cfg(feature = "concurrent")]
+pub use concurrent::{OptimisticAuthorizer, PessimisticAuthorizer};
+
 pub use strobilus_core::ast::CommandSet;
 use strobilus_core::authorizer;
 pub use strobilus_core::authorizer::ObligationError;

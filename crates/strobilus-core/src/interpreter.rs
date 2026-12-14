@@ -160,7 +160,7 @@ pub fn run_command<S: EntityStore>(
                 let ancestors = step.uid_set(&ancestors, ancestors_expr)?;
                 // Lean `UpdateEntity` gives the entity no tags.
                 store
-                    .update_entity(uid, attrs, ancestors, BTreeMap::new())
+                    .update_entity(uid, attrs, ancestors)
                     .map_err(|error| step.store_error(error, uid_expr))?
             }
             CommandKind::RemoveEntity(uid_expr) => {
@@ -280,6 +280,15 @@ fn justification_uid(uid: &str) -> EntityUID {
     EntityUID::from_str(uid).expect("Justification UIDs are valid entity UIDs")
 }
 
+/// The UIDs of the entities added by [`create_justification`].
+#[cfg(feature = "concurrent")]
+pub(crate) fn justification_uids() -> [EntityUID; 2] {
+    [
+        justification_uid(JUSTIFICATION_PERMITS),
+        justification_uid(JUSTIFICATION_FORBIDS),
+    ]
+}
+
 /// Adds the entities `Justification::"Permits"` and `Justification::"Forbids"`.
 fn create_justification<S: EntityStore>(
     result: &EvaluationResult,
@@ -302,13 +311,11 @@ fn create_justification<S: EntityStore>(
             justification_uid(JUSTIFICATION_PERMITS),
             justification(&result.satisfied_permits, &result.false_permits),
             HashSet::new(),
-            BTreeMap::new(),
         )?
         .update_entity(
             justification_uid(JUSTIFICATION_FORBIDS),
             justification(&result.satisfied_forbids, &result.false_forbids),
             HashSet::new(),
-            BTreeMap::new(),
         )
 }
 

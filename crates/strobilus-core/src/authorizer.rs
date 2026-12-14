@@ -35,8 +35,17 @@ use cedar_policy_core::{
     authorizer::Authorizer as CedarAuthorizer,
 };
 
+#[cfg(feature = "concurrent")]
+mod optimistic;
+#[cfg(feature = "concurrent")]
+mod pessimistic;
 #[cfg(test)]
 mod tests;
+
+#[cfg(feature = "concurrent")]
+pub use optimistic::OptimisticAuthorizer;
+#[cfg(feature = "concurrent")]
+pub use pessimistic::PessimisticAuthorizer;
 
 const STROBILUS_ID: &str = "strobilus_id";
 
@@ -102,6 +111,11 @@ impl Authorizer {
     /// point must not grant access on error.
     pub fn is_authorized(&mut self, request: &Request) -> Result<Decision, ObligationError> {
         let result = self.engine.evaluate(request, self.store.entities());
+        // Only `OptimisticAuthorizer` uses read sets, on its own copies of
+        // the store; without this the read set would keep every UID ever
+        // looked up.
+        #[cfg(feature = "concurrent")]
+        self.store.entities().empty_read_set();
         let decision = result.decision;
         // `skip` (also the default for an omitted `on allow` or `on deny`)
         // leaves the store as it is: no need to copy it.

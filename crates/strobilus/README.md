@@ -38,6 +38,9 @@ println!(
 );
 ```
 
+## Concurrent authorizers
+With the `concurrent` feature, `OptimisticAuthorizer` and `PessimisticAuthorizer` answer requests from several threads at once (`is_authorized` takes `&self`). The optimistic one runs each request on a snapshot of the entity store and validates what it read when it commits, retrying a bounded number of times before running the request alone; the pessimistic one runs one request at a time under a lock. With both, every request behaves as if `StrobilusAuthorizer` had run the requests one at a time.
+
 ## Examples
 In the `./examples` directory, there are three examples you can run:
 - `counter`, where after each request, a user's counter is decremented by one;

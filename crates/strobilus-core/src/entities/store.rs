@@ -61,13 +61,13 @@ pub trait EntityStore: Sized {
     /// [`EntityStoreError::EntityDoesNotExist`] if `uid` is not in the store.
     fn remove_parent(self, uid: &EntityUID, parent: &EntityUID) -> Result<Self, EntityStoreError>;
 
-    /// Create the entity `uid`, or replace it if it exists.
+    /// Create the entity `uid`, or replace it if it exists. The entity has
+    /// no tags, as in Lean `UpdateEntity`.
     fn update_entity(
         self,
         uid: EntityUID,
         attrs: BTreeMap<SmolStr, PartialValue>,
         parents: HashSet<EntityUID>,
-        tags: BTreeMap<SmolStr, PartialValue>,
     ) -> Result<Self, EntityStoreError>;
 
     /// Remove the entity `uid`; a no-op if it is not in the store.
@@ -146,13 +146,9 @@ impl EntityStore for BasicEntityStore {
         uid: EntityUID,
         attrs: BTreeMap<SmolStr, PartialValue>,
         parents: HashSet<EntityUID>,
-        tags: BTreeMap<SmolStr, PartialValue>,
     ) -> Result<Self, EntityStoreError> {
         let mut builder = EntityBuilder::new(uid);
-        builder
-            .with_attrs(attrs)
-            .with_parents(parents)
-            .with_tags(tags);
+        builder.with_attrs(attrs).with_parents(parents);
         self.upsert(builder.build())
     }
 

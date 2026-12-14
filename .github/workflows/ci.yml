@@ -32,6 +32,10 @@ jobs:
         run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
       - name: test
         run: cargo test --workspace --all-features --locked
+      # `--all-features` enables the fork's read-set tracking; check that the
+      # default build, without it, still works.
+      - name: test (default features)
+        run: cargo test --workspace --locked
       - name: doc
         run: cargo doc --no-deps --workspace --all-features --locked
         env:
